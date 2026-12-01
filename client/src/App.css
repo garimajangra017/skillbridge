@@ -4010,3 +4010,38 @@ button {
   cursor: pointer;
 }
 .auth-forgot-link:hover { color: #c1c2ff; text-decoration: underline; }
+
+
+/* SkillBridge auth refresh: form left, illustrated cover right */
+.auth-layout { grid-template-columns: minmax(360px, .92fr) minmax(0, 1.08fr); }
+.auth-panel { grid-column: 1; grid-row: 1; background: #080d1b; color: #f5f4ff; }
+.auth-card { color: #f5f4ff; }
+.auth-card h2 { color: #ffffff; }
+.auth-card .muted { color: #a7abc1; }
+.auth-card label { color: #d6d8e8; }
+.auth-card input { background: #111a30; border-color: #263451; color: #ffffff; }
+.auth-card input::placeholder { color: #7e88a5; }
+.auth-card .auth-switch { color: #a7abc1; }
+.auth-card .auth-switch button, .auth-card .back-home { color: #a99aff; }
+.auth-showcase { grid-column: 2; grid-row: 1; isolation: isolate; background: #080d1b; }
+.auth-cover-image { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .72; }
+.auth-showcase::before { z-index: 0; border-color: #ffffff22; }
+.auth-showcase::after { z-index: 0; border-color: #ffffff22; }
+.auth-showcase .brand, .auth-showcase .showcase-content, .auth-showcase .showcase-footer { z-index: 1; }
+.brand-mark { display: inline-grid; place-items: center; background: linear-gradient(135deg, #8d6bff, #36c9ff); color: #fff; box-shadow: 0 8px 24px #7558e955; }
+.logout-button { display: flex; align-items: center; gap: 10px; margin-top: 8px; border: 1px solid #e45b7840; border-radius: 10px; padding: 11px 13px; background: #e45b7810; color: #c64b68; font-size: 12px; font-weight: 800; cursor: pointer; transition: .2s ease; }
+.logout-button:hover { border-color: #e45b78; background: #e45b7820; color: #ef6381; }
+.whatsapp-invite { margin-top: 12px; padding: 8px 10px; border: 1px solid #25d36655; border-radius: 8px; background: #25d36614; color: #39d879; font-size: 11px; font-weight: 800; cursor: pointer; }
+.whatsapp-invite:hover { background: #25d36624; }
+@media (max-width: 800px) {
+  .auth-layout { display: flex; flex-direction: column-reverse; }
+  .auth-showcase { min-height: 360px; }
+  .auth-panel { min-height: 540px; padding: 32px 18px; }
+  .auth-cover-image { opacity: .58; }
+}
+
+.top-logout-button { border: 1px solid #e45b7855; border-radius: 9px; padding: 8px 12px; background: #e45b7812; color: #ef7890; font-size: 11px; font-weight: 800; cursor: pointer; }
+.top-logout-button:hover { background: #e45b7825; border-color: #e45b78; }
+@media (max-width: 560px) { .top-logout-button { padding: 7px 9px; font-size: 10px; } .topbar-right .online-label { display: none; } }
+
+.explore-invite { margin: 0 0 16px; padding: 10px 14px; }

@@ -1,0 +1,77 @@
+import { useEffect, useMemo, useState } from "react";
+import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, PieChart, Pie, Cell } from "recharts";
+import "./WorkspaceDashboard.css";
+
+const initialTasks = [
+  { id: 1, title: "Finalize SkillBridge landing page", status: "In progress", due: "Today" },
+  { id: 2, title: "Review teammate project proposals", status: "To do", due: "Tomorrow" },
+  { id: 3, title: "Update GitHub portfolio", status: "Done", due: "This week" },
+];
+const activity = [4, 2, 5, 3, 6, 1, 4, 7, 3, 5, 2, 6, 4, 7, 2, 5, 3, 6, 1, 4, 5, 2, 7, 3, 6, 4, 2, 5, 7, 3, 4, 6, 2, 5, 1, 4, 7, 3, 6, 2, 5, 4, 7, 1, 3, 6, 4, 5, 2, 7, 3, 6];
+const initialWidgets = { analytics: true, tasks: true, skills: true, feed: true, roadmap: true, events: true };
+const colors = ["#8065f6", "#35c9df", "#ef65b5", "#ffad62"];
+
+export default function WorkspaceDashboard({ user, projects = [], students = [], onNavigate, onCreateProject }) {
+  const key = `skillbridge_workspace_${user?._id || user?.id || user?.email || "student"}`;
+  const [tasks, setTasks] = useState(() => { try { return JSON.parse(localStorage.getItem(`${key}_tasks`)) || initialTasks; } catch { return initialTasks; } });
+  const [widgets, setWidgets] = useState(() => { try { return JSON.parse(localStorage.getItem(`${key}_widgets`)) || initialWidgets; } catch { return initialWidgets; } });
+  const [goal, setGoal] = useState(() => localStorage.getItem(`${key}_goal`) || "Complete one meaningful project task");
+  const [goalDone, setGoalDone] = useState(() => localStorage.getItem(`${key}_goal_done`) === "true");
+  const [taskText, setTaskText] = useState("");
+  const [showTaskForm, setShowTaskForm] = useState(false);
+  const [seconds, setSeconds] = useState(25 * 60);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [showWidgets, setShowWidgets] = useState(false);
+  const [focusMode, setFocusMode] = useState("Focus");
+  const [reminder, setReminder] = useState("");
+
+  useEffect(() => localStorage.setItem(`${key}_tasks`, JSON.stringify(tasks)), [key, tasks]);
+  useEffect(() => localStorage.setItem(`${key}_widgets`, JSON.stringify(widgets)), [key, widgets]);
+  useEffect(() => localStorage.setItem(`${key}_goal`, goal), [key, goal]);
+  useEffect(() => localStorage.setItem(`${key}_goal_done`, String(goalDone)), [key, goalDone]);
+  useEffect(() => { if (!timerRunning) return; const id = setInterval(() => setSeconds(v => { if (v <= 1) { setTimerRunning(false); return 0; } return v - 1; }), 1000); return () => clearInterval(id); }, [timerRunning]);
+
+  const firstName = (user?.name || user?.fullName || "Student").split(" ")[0];
+  const doneCount = tasks.filter(t => t.status === "Done").length;
+  const activeCount = tasks.filter(t => t.status !== "Done").length;
+  const taskColumns = ["To do", "In progress", "Done"];
+  const weekData = [{ day: "Mon", focus: 1.5, tasks: 2 }, { day: "Tue", focus: 2.2, tasks: 3 }, { day: "Wed", focus: 1.1, tasks: 1 }, { day: "Thu", focus: 3.1, tasks: 4 }, { day: "Fri", focus: 2.6, tasks: 3 }, { day: "Sat", focus: 3.4, tasks: 5 }, { day: "Sun", focus: 1.8, tasks: 2 }];
+  const skillData = (Array.isArray(user?.skills) ? user.skills : String(user?.skills || "React, JavaScript, Python, UI Design").split(",")).slice(0, 5).map((s, i) => ({ skill: String(s).trim(), level: [78, 65, 58, 72, 48][i] || 55 }));
+  const projectData = [{ name: "Active", value: projects.filter(p => !["completed", "done"].includes(String(p.status).toLowerCase())).length || Math.min(projects.length, 3) }, { name: "Completed", value: projects.filter(p => ["completed", "done"].includes(String(p.status).toLowerCase())).length || 1 }];
+  const recommendations = students.slice(0, 3);
+  const fmt = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+
+  function addTask(e) { e.preventDefault(); if (!taskText.trim()) return; setTasks(old => [...old, { id: Date.now(), title: taskText.trim(), status: "To do", due: "No date" }]); setTaskText(""); setShowTaskForm(false); }
+  function moveTask(id, status) { setTasks(old => old.map(t => t.id === id ? { ...t, status } : t)); }
+  function exportReport() {
+    const rows = [["Metric", "Value"], ["Projects", projects.length], ["Connections", students.length], ["Tasks", tasks.length], ["Tasks completed", doneCount], ["Active tasks", activeCount], ["Daily goal", goal], ["Goal completed", goalDone ? "Yes" : "No"]];
+    const csv = rows.map(r => r.map(v => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "skillbridge-progress-report.csv"; a.click(); URL.revokeObjectURL(a.href);
+  }
+  function setReminderQuick() { const value = window.prompt("Reminder title (saved in this browser):"); if (value?.trim()) { setReminder(value.trim()); localStorage.setItem(`${key}_reminder`, value.trim()); } }
+
+  return <div className="ws-dashboard">
+    <div className="ws-welcome"><div><span className="ws-kicker">YOUR STUDENT WORKSPACE</span><h1>Hey, {firstName} <span>✦</span></h1><p>Big ideas start small. Here's your progress at a glance.</p></div><div className="ws-actions"><button className="ws-ghost" onClick={() => setShowWidgets(v => !v)}>⚙ Customize</button><button className="ws-primary" onClick={onCreateProject}>＋ New project</button></div></div>
+    {showWidgets && <div className="ws-widget-picker"><strong>Customize your dashboard</strong>{Object.entries(widgets).map(([k,v]) => <label key={k}><input type="checkbox" checked={v} onChange={e => setWidgets(old => ({ ...old, [k]: e.target.checked }))}/>{k[0].toUpperCase()+k.slice(1)}</label>)}</div>}
+    <section className="ws-hero"><div><span className="ws-pill">✦ YOUR NEXT CHAPTER STARTS HERE</span><h2>Ideas become<br/> <em>better together.</em></h2><p>Find collaborators, grow your skills and turn your next idea into something real.</p><div className="ws-hero-actions"><button onClick={() => onNavigate("Explore")}>Explore community ↗</button><button className="ws-link" onClick={onCreateProject}>Share a project</button></div></div><div className="ws-orbit-art"><div className="ws-orbit-ring ring-a"/><div className="ws-orbit-ring ring-b"/><div className="ws-orbit-core">S<span>✦</span></div><b className="orb-tag tag-a">✧ Create</b><b className="orb-tag tag-b">⌘ Collaborate</b><b className="orb-tag tag-c">↗ Grow</b></div></section>
+    <div className="ws-section-head"><div><span className="ws-kicker">WHAT'S HAPPENING</span><h2>Your overview</h2></div><button className="ws-text-btn" onClick={exportReport}>↓ Export report</button></div>
+    <div className="ws-stat-grid"><Stat icon="▧" label="Community projects" value={projects.length} tone="violet" note="Projects shared with you"/><Stat icon="◎" label="Connections" value={students.length} tone="blue" note="Students in your community"/><Stat icon="✓" label="Tasks completed" value={doneCount} tone="pink" note={`${activeCount} still in progress`}/><Stat icon="↗" label="Profile strength" value={`${Math.min(100, 45 + (user?.bio ? 10 : 0) + (user?.github ? 10 : 0) + (user?.linkedin ? 10 : 0) + (skillData.length * 5))}%`} tone="orange" note="Add skills and links to grow"/></div>
+    <div className="ws-main-grid">
+      <div className="ws-main-column">
+        {widgets.analytics && <section className="ws-card"><div className="ws-card-head"><div><span className="ws-kicker">YOUR MOMENTUM</span><h3>Weekly productivity</h3></div><span className="ws-chip">This week</span></div><div className="ws-chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={weekData}><defs><linearGradient id="wsFocus" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8b68f5" stopOpacity={.35}/><stop offset="100%" stopColor="#8b68f5" stopOpacity={0}/></linearGradient></defs><CartesianGrid stroke="#30334a" strokeDasharray="3 3" vertical={false}/><XAxis dataKey="day" stroke="#9296ae" axisLine={false} tickLine={false}/><YAxis stroke="#9296ae" axisLine={false} tickLine={false}/><Tooltip contentStyle={{background:"#1b1d32",border:"1px solid #393b56",borderRadius:12,color:"#fff"}}/><Area type="monotone" dataKey="focus" stroke="#a68bff" fill="url(#wsFocus)" strokeWidth={3}/></AreaChart></ResponsiveContainer></div><div className="ws-chart-legend"><span><i className="legend-purple"/> Focus hours</span><span><i className="legend-cyan"/> Productive sessions</span></div></section>}
+        {widgets.tasks && <section className="ws-card"><div className="ws-card-head"><div><span className="ws-kicker">STAY ON TRACK</span><h3>My task board</h3></div><button className="ws-small-btn" onClick={() => setShowTaskForm(v => !v)}>＋ Add task</button></div>{showTaskForm && <form className="ws-task-form" onSubmit={addTask}><input value={taskText} onChange={e => setTaskText(e.target.value)} placeholder="What do you need to do?" autoFocus/><button>Add</button></form>}<div className="ws-kanban">{taskColumns.map((col, i) => <div className="ws-kanban-col" key={col}><div className="ws-kanban-title"><span className={`ws-status-dot dot-${i}`}/>{col}<b>{tasks.filter(t => t.status === col).length}</b></div>{tasks.filter(t => t.status === col).map(t => <article className="ws-task" key={t.id}><p>{t.title}</p><small>◷ {t.due}</small><select value={t.status} onChange={e => moveTask(t.id, e.target.value)} aria-label={`Move ${t.title}`}>{taskColumns.map(c => <option key={c}>{c}</option>)}</select><button className="ws-delete-task" onClick={() => setTasks(old => old.filter(x => x.id !== t.id))} aria-label="Delete task">×</button></article>)}</div>)}</div></section>}
+        {widgets.skills && <section className="ws-card"><div className="ws-card-head"><div><span className="ws-kicker">GROW YOUR EDGE</span><h3>Skill radar</h3></div><span className="ws-chip">Your skill mix</span></div><div className="ws-radar"><ResponsiveContainer width="100%" height="100%"><RadarChart data={skillData}><PolarGrid stroke="#373951"/><PolarAngleAxis dataKey="skill" tick={{fill:"#b9bad0",fontSize:11}}/><PolarRadiusAxis domain={[0,100]} tick={false} axisLine={false}/><Radar dataKey="level" stroke="#bd8aff" fill="#9d70ff" fillOpacity={.35}/></RadarChart></ResponsiveContainer></div></section>}
+      </div>
+      <div className="ws-side-column">
+        <section className="ws-card ws-goal-card"><div className="ws-card-head"><div><span className="ws-kicker">DAILY INTENTION</span><h3>Today's goal</h3></div><span className="ws-goal-icon">✦</span></div><input className="ws-goal-input" value={goal} onChange={e => setGoal(e.target.value)} aria-label="Daily goal"/><button className={`ws-goal-check ${goalDone ? "is-done" : ""}`} onClick={() => setGoalDone(v => !v)}>{goalDone ? "✓ Goal completed" : "○ Mark as complete"}</button></section>
+        <section className="ws-card ws-focus-card"><div className="ws-card-head"><div><span className="ws-kicker">DEEP WORK</span><h3>Focus timer</h3></div><span className="ws-chip">{focusMode}</span></div><div className="ws-timer">{fmt}</div><div className="ws-timer-modes"><button onClick={() => {setFocusMode("Focus");setSeconds(1500);setTimerRunning(false)}}>25 min</button><button onClick={() => {setFocusMode("Short break");setSeconds(300);setTimerRunning(false)}}>5 min break</button></div><button className="ws-primary ws-timer-btn" onClick={() => {if(seconds===0)setSeconds(focusMode==="Focus"?1500:300);setTimerRunning(v=>!v)}}>{timerRunning ? "Pause session" : "Start focus"}</button></section>
+        {widgets.events && <section className="ws-card"><div className="ws-card-head"><div><span className="ws-kicker">PLAN AHEAD</span><h3>Calendar & reminders</h3></div><button className="ws-icon-btn" onClick={setReminderQuick}>＋</button></div><div className="ws-event"><span className="ws-event-date">29<br/><small>NOV</small></span><div><b>Keep building your portfolio</b><small>Personal milestone · Suggested</small></div></div>{(reminder || localStorage.getItem(`${key}_reminder`)) && <div className="ws-reminder">◷ {reminder || localStorage.getItem(`${key}_reminder`)}</div>}</section>}
+        {widgets.feed && <section className="ws-card"><div className="ws-card-head"><div><span className="ws-kicker">YOUR COMMUNITY</span><h3>Suggested connections</h3></div><button className="ws-text-btn" onClick={() => onNavigate("Explore")}>View all</button></div>{recommendations.length ? recommendations.map((p,i)=><div className="ws-person" key={p._id || p.id || i}><div className={`ws-person-avatar avatar-${i}`}>{(p.name||"S").charAt(0).toUpperCase()}</div><div><b>{p.name || "Student"}</b><small>{(p.skills||[]).slice?.(0,2).join(" · ") || "SkillBridge member"}</small></div><button onClick={() => onNavigate("Explore")}>＋</button></div>) : <p className="ws-muted">Explore the community to discover collaborators.</p>}</section>}
+        {widgets.roadmap && <section className="ws-card ws-roadmap"><div className="ws-card-head"><div><span className="ws-kicker">NEXT LEVEL</span><h3>Career roadmap</h3></div><span>✧</span></div><div className="ws-road-step done"><i>✓</i><div><b>Build your profile</b><small>Set up your student identity</small></div></div><div className="ws-road-step active"><i>2</i><div><b>Showcase projects</b><small>Share work you are proud of</small></div></div><div className="ws-road-step"><i>3</i><div><b>Connect with a team</b><small>Build something together</small></div></div><button className="ws-text-btn" onClick={() => onNavigate("My Profile")}>Improve my profile ↗</button></section>}
+      </div>
+    </div>
+    <section className="ws-bottom-grid"><div className="ws-card"><div className="ws-card-head"><div><span className="ws-kicker">CONSISTENCY</span><h3>Activity heatmap</h3></div><span className="ws-chip">Last 52 days</span></div><div className="ws-heatmap">{activity.map((v,i)=><span key={i} className={`heat-${v}`} title={`${v} activity points`}/>)}</div><div className="ws-heat-legend"><span>Less</span>{[1,2,3,4,5,6,7].map(v=><i key={v} className={`heat-${v}`}/>)}<span>More</span></div><p className="ws-muted">Activity visual is a local preview until activity-event tracking is connected to your account.</p></div><div className="ws-card"><div className="ws-card-head"><div><span className="ws-kicker">PROJECT HEALTH</span><h3>Project analytics</h3></div><button className="ws-text-btn" onClick={() => onNavigate("Projects")}>View projects ↗</button></div><div className="ws-project-chart"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={projectData} dataKey="value" nameKey="name" innerRadius={48} outerRadius={68} paddingAngle={5}>{projectData.map((entry,i)=><Cell key={entry.name} fill={colors[i]}/>)}</Pie><Tooltip contentStyle={{background:"#1b1d32",border:"1px solid #393b56",borderRadius:12,color:"#fff"}}/></PieChart></ResponsiveContainer><div><b>{projects.length}</b><small>Projects available</small></div></div><div className="ws-chart-legend"><span><i className="legend-purple"/> Active / shared</span><span><i className="legend-cyan"/> Completed</span></div></div></section>
+    <div className="ws-footer-note">✨ Keep showing up. Your next big thing starts with one connection.</div>
+  </div>;
+}
+function Stat({ icon, label, value, tone, note }) { return <div className={`ws-stat ws-${tone}`}><span className="ws-stat-icon">{icon}</span><span className="ws-stat-label">{label}</span><strong>{value}</strong><small>{note}</small></div>; }
