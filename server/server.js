@@ -12,8 +12,15 @@ const app = express();
 const server = http.createServer(app);
 const PORT = process.env.PORT || 5000;
 const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+const ALLOWED_ORIGINS = CLIENT_URL.split(",").map((value) => value.trim()).filter(Boolean);
 
-app.use(cors({ origin: CLIENT_URL, credentials: true }));
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || ALLOWED_ORIGINS.includes(origin)) return callback(null, true);
+    return callback(new Error("Origin is not allowed by CORS"));
+  },
+  credentials: true
+}));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -41,6 +48,7 @@ app.use("/api/profile", require("./routes/profileRoutes"));
 app.use("/api/projects", require("./routes/projectRoutes"));
 app.use("/api/messages", require("./routes/messageRoutes"));
 app.use("/api/notifications", require("./routes/notificationRoutes"));
+app.use("/api/social", require("./routes/socialRoutes"));
 
 app.use((req, res) =>
   res.status(404).json({

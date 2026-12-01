@@ -1,0 +1,14 @@
+const router = require("express").Router();
+const auth = require("../middleware/authMiddleware");
+const c = require("../controllers/socialController");
+router.use(auth);
+router.put("/privacy", c.setPrivacy);
+router.post("/follow/:id", c.follow);
+router.get("/follow-requests", c.requests);
+router.get("/connections/:type", c.connections);
+router.post("/follow-requests/:id", c.respondRequest);
+router.post("/block/:id", c.block);
+router.post("/report/:id", c.report);
+router.get("/stories", c.getStories);
+router.post("/stories", c.createStory);
+module.exports = router;

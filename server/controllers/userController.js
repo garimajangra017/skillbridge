@@ -1,34 +1,40 @@
 const User = require("../models/User");
 const Project = require("../models/Project");
 
-const formatUser = (user) => ({
-  _id: user._id, id: user._id, name: user.name, email: user.email,
-  bio: user.bio, skills: user.skills || [], avatar: user.avatar,
+const formatUser = (user, includeEmail = false) => ({
+  _id: user._id, id: user._id, name: user.name, ...(includeEmail ? { email: user.email } : {}),
+  bio: user.bio, college: user.college || user.university || "", university: user.university || "", course: user.course || "", year: user.year || "", skills: user.skills || [], avatar: user.avatar,
   github: user.github, linkedin: user.linkedin, role: user.role,
   createdAt: user.createdAt
 });
 
 exports.getUsers = async (req, res) => {
   try {
-    const users = await User.find().select("name email bio skills avatar github linkedin role createdAt").sort({ createdAt: -1 });
+    const users = await User.find({ _id: { $ne: req.user?._id } }).select("name bio skills avatar github linkedin role createdAt college university course year").sort({ createdAt: -1 }).limit(100);
     res.json(users.map(formatUser));
   } catch (error) { res.status(500).json({ message: "Could not load students" }); }
 };
 
 exports.getUserById = async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select("name email bio skills avatar github linkedin role createdAt");
+    const user = await User.findById(req.params.id).select("name bio skills avatar coverImage github linkedin portfolio role createdAt college university course year isPrivate followers blockedUsers");
     if (!user) return res.status(404).json({ message: "Student not found" });
+    const viewerId = req.user?._id;
+    const isSelf = viewerId && String(viewerId) === String(user._id);
+    const isFollower = viewerId && user.followers.some(id => String(id) === String(viewerId));
+    const isBlocked = viewerId && user.blockedUsers.some(id => String(id) === String(viewerId));
+    if (isBlocked) return res.status(403).json({ message: "This profile is unavailable." });
+    if (user.isPrivate && !isSelf && !isFollower) return res.json({ user: { _id: user._id, name: user.name, avatar: user.avatar, college: user.college || user.university, isPrivate: true }, projects: [], private: true });
     const projects = await Project.find({ owner: user._id }).populate("owner", "name avatar").sort({ createdAt: -1 });
-    res.json({ user: formatUser(user), projects });
+    res.json({ user: formatUser(user), projects, private: false });
   } catch (error) { res.status(400).json({ message: "Could not load student profile" }); }
 };
 
-exports.getMyProfile = (req, res) => res.json({ user: formatUser(req.user) });
+exports.getMyProfile = (req, res) => res.json({ user: formatUser(req.user, true) });
 
 exports.updateMyProfile = async (req, res) => {
   try {
-    const allowed = ["name", "bio", "skills", "avatar", "github", "linkedin"];
+    const allowed = ["name", "bio", "skills", "avatar", "coverImage", "github", "linkedin", "portfolio", "resumeUrl", "college", "university", "course", "year"];
     const updates = {};
     for (const key of allowed) if (req.body[key] !== undefined) updates[key] = req.body[key];
     if (typeof updates.name === "string") {

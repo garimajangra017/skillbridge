@@ -1,7 +1,11 @@
 const router = require("express").Router();
 const controller = require("../controllers/messageController");
 const auth = require("../middleware/authMiddleware");
-router.get("/", auth, controller.getMessages);
-router.get("/:userId", auth, controller.getMessages);
-router.post("/", auth, controller.sendMessage);
+router.use(auth);
+router.get("/unread-counts", controller.getUnreadCounts);
+router.patch("/:userId/read", controller.markConversationRead);
+router.delete("/:userId", controller.deleteConversation);
+router.get("/", controller.getMessages);
+router.get("/:userId", controller.getMessages);
+router.post("/", controller.sendMessage);
 module.exports = router;
