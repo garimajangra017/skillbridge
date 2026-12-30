@@ -890,8 +890,8 @@ function App() {
 
               <p className="auth-switch">
                 {authMode === "register" ? "Already have an account?" : authMode === "login" ? "New to SkillBridge?" : "Remembered your password?"}{" "}
-                <button type="button" onClick={() => setAuthMode(authMode === "register" ? "login" : "login")}>
-                  {authMode === "register" ? "Sign in" : "Back to sign in"}
+                <button type="button" onClick={() => setAuthMode(authMode === "register" ? "login"  : authMode === "login" ? "register" : "login")}>
+                  {authMode === "register" ? "Sign in" : authMode === "login" ? "Create Account" : "Back to sign in"}
                 </button>
               </p>
 
